@@ -155,14 +155,15 @@ public class TurnstileVerifier(HttpClient http, IConfiguration config, ILogger<T
 }
 
 /// <summary>
-/// Always writes the message to the log, then emails it through Azure Communication Services when
+/// Emails the message to the owner through Azure Communication Services when
 /// Contact:Acs:Endpoint, Contact:From and Contact:To are set. The app signs in as itself, so there is no password.
 /// </summary>
 public class ContactSender(IConfiguration config, ILogger<ContactSender> log) : IContactSender
 {
     public async Task SendAsync(ContactMessage m, CancellationToken ct)
     {
-        log.LogWarning("New contact message from {Name} <{Email}>: {Message}", m.Name, m.Email, m.Message);
+        // Names, addresses and messages stay out of the log; they go only to the owner's inbox.
+        log.LogInformation("Contact message received ({Length} characters).", m.Message.Length);
 
         var endpoint = config["Contact:Acs:Endpoint"];
         var mail = Compose(m, config);

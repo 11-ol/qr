@@ -1,3 +1,4 @@
+using Azure.Monitor.OpenTelemetry.AspNetCore;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
@@ -50,6 +51,10 @@ builder.Services.AddRateLimiter(o =>
     Limit("contact", "ContactPerHour", 5);
     Limit("qr", "QrPerHour", 1000); // the page previews as you type, so this is generous
 });
+
+// Sends requests, errors and logs to Application Insights when Azure provides the address.
+if (!string.IsNullOrEmpty(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+    builder.Services.AddOpenTelemetry().UseAzureMonitor();
 
 var app = builder.Build();
 app.UseSecurityHeaders();
