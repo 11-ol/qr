@@ -1,6 +1,9 @@
 using System.Net.Mail;
 using System.Text;
 using System.Text.RegularExpressions;
+using Azure;
+using Azure.Communication.Email;
+using Azure.Identity;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 public record ContactInput(string? Name, string? Email, string? Message, string? Website, string? Token);
@@ -71,7 +74,7 @@ public static class ContactEndpoints
 {
     public static void AddContact(this IServiceCollection services)
     {
-        services.AddHttpClient<ITurnstileVerifier, TurnstileVerifier>(c => c.Timeout = TimeSpan.FromSeconds(5));
+        services.AddHttpClient<ITurnstileVerifier, TurnstileVerifier>(c => c.Timeout = TimeSpan.FromSeconds(15));
         services.AddSingleton<IContactSender, ContactSender>();
     }
 
@@ -152,8 +155,8 @@ public class TurnstileVerifier(HttpClient http, IConfiguration config, ILogger<T
 }
 
 /// <summary>
-/// Always writes the message to the log (Application Insights picks it up and an alert can email the owner).
-/// Also emails it when Contact:Smtp:Host and Contact:To are set.
+/// Always writes the message to the log, then emails it through Azure Communication Services when
+/// Contact:Acs:Endpoint, Contact:From and Contact:To are set. The app signs in as itself, so there is no password.
 /// </summary>
 public class ContactSender(IConfiguration config, ILogger<ContactSender> log) : IContactSender
 {
@@ -161,22 +164,27 @@ public class ContactSender(IConfiguration config, ILogger<ContactSender> log) : 
     {
         log.LogWarning("New contact message from {Name} <{Email}>: {Message}", m.Name, m.Email, m.Message);
 
-        var host = config["Contact:Smtp:Host"];
+        var endpoint = config["Contact:Acs:Endpoint"];
+        var mail = Compose(m, config);
+        if (string.IsNullOrWhiteSpace(endpoint) || mail is null) return;
+
+        // Waits only until Azure has accepted the message, not until it lands in the inbox.
+        var client = new EmailClient(new Uri(endpoint), new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned));
+        await client.SendAsync(WaitUntil.Started, mail, ct);
+    }
+
+    public static EmailMessage? Compose(ContactMessage m, IConfiguration config)
+    {
+        var from = config["Contact:From"];
         var to = config["Contact:To"];
-        if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(to)) return;
+        if (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to)) return null;
 
-        var user = config["Contact:Smtp:User"];
-        var from = config["Contact:From"] ?? user ?? to;
-        using var mail = new MailMessage(from, to)
+        var content = new EmailContent($"11-ol contact: {m.Name}")
         {
-            Subject = $"11-ol contact: {m.Name}",
-            Body = $"From: {m.Name} <{m.Email}>\nSent: {m.SentAt:u}\n\n{m.Message}",
+            PlainText = $"From: {m.Name} <{m.Email}>\nSent: {m.SentAt:u}\n\n{m.Message}",
         };
-        mail.ReplyToList.Add(new MailAddress(m.Email)); // already checked as a single plain address
-
-        using var smtp = new SmtpClient(host, config.GetValue<int?>("Contact:Smtp:Port") ?? 587) { EnableSsl = true };
-        var password = config["Contact:Smtp:Password"];
-        if (!string.IsNullOrEmpty(user)) smtp.Credentials = new System.Net.NetworkCredential(user, password);
-        await smtp.SendMailAsync(mail, ct);
+        var mail = new EmailMessage(from, to, content);
+        mail.ReplyTo.Add(new EmailAddress(m.Email)); // already checked as a single plain address
+        return mail;
     }
 }
