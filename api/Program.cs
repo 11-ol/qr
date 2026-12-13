@@ -52,6 +52,7 @@ builder.Services.AddRateLimiter(o =>
 });
 
 var app = builder.Build();
+app.UseSecurityHeaders();
 
 // QR codes on printed cards must point at the real site, so refuse to start in production without it.
 if (!app.Environment.IsDevelopment())
