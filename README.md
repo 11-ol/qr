@@ -1,6 +1,8 @@
 # 11-OL QR
 
-A free QR code generator: Angular front end + ASP.NET Core (.NET 10) API that generates QR codes with [QRCoder](https://github.com/codebude/QRCoder).
+The code behind [qr.11-ol.com](https://qr.11-ol.com), a QR code generator. The code is view-only; see [LICENSE](LICENSE).
+
+Built with an Angular front end and an ASP.NET Core (.NET 10) API that generates QR codes with [QRCoder](https://github.com/codebude/QRCoder).
 
 ```
 api/   ASP.NET Core minimal API  (http://localhost:5022)
