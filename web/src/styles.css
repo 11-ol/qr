@@ -155,6 +155,15 @@ a {
   background: var(--surface-2);
 }
 
+/* On phones the button scrolls away with the page instead of floating over the content. */
+@media (max-width: 640px) {
+  .theme-toggle {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+  }
+}
+
 @media print {
   .theme-toggle {
     display: none;

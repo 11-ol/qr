@@ -17,14 +17,22 @@ header p {
 .layout {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-template-areas: 'controls result';
   gap: 2rem;
   align-items: start;
 }
 
-@media (max-width: 720px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
+.controls {
+  grid-area: controls;
+}
+
+/* The code stays in view beside the options while you scroll them. */
+.result {
+  grid-area: result;
+  position: sticky;
+  top: 1rem;
+  display: grid;
+  gap: 1rem;
 }
 
 .controls {
@@ -79,6 +87,7 @@ input[type='color'] {
 
 .preview {
   display: grid;
+  box-shadow: 0 2px 10px var(--shadow);
   gap: 1rem;
   justify-items: center;
   padding: 1.25rem;
@@ -97,6 +106,22 @@ input[type='color'] {
 
 .hidden {
   display: none;
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.share {
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .download {
@@ -125,19 +150,59 @@ input[type='color'] {
   margin: 0;
 }
 
+.group {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.group summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0 1rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.summary-value {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.swatch {
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.group-body {
+  display: grid;
+  gap: 1rem;
+  padding: 0 1rem 1rem;
+}
+
 .logo {
   display: grid;
   gap: 0.75rem;
   margin: 0;
-  padding: 0.9rem 1rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  padding: 0 1rem 1rem;
+  border: 0;
 }
 
+/* The summary already says "Logo"; the legend stays for screen readers. */
 .logo legend {
-  padding: 0 0.35rem;
-  font-weight: 600;
-  font-size: 0.9rem;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .logo input[type='file'] {
@@ -204,4 +269,67 @@ input[type='number'] {
 
 .logo input[type='file'] {
   width: 100%;
+}
+
+/* Phones: code on top, then the text, then folded options, with Download in a
+   bar at the bottom where the thumb rests. Spacing sits on an 8px grid. */
+@media (max-width: 720px) {
+  main {
+    padding: 1rem 1rem 6rem;
+  }
+
+  header {
+    padding-right: 3rem; /* room for the theme button */
+  }
+
+  h1 {
+    font-size: 1.5rem;
+  }
+
+  header p {
+    margin-bottom: 1rem;
+    font-size: 0.95rem;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'result' 'controls';
+    gap: 1rem;
+  }
+
+  .result {
+    position: static;
+  }
+
+  .preview {
+    min-height: 10rem;
+    padding: 1rem;
+  }
+
+  .preview img {
+    width: min(100%, 15rem);
+  }
+
+  .actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    padding: 0.5rem 1rem;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+  }
+
+  .download,
+  .share {
+    min-height: 3rem;
+    box-sizing: border-box;
+  }
+
+  .download {
+    flex: 1;
+    display: grid;
+    place-items: center;
+  }
 }

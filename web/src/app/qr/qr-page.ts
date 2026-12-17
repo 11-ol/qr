@@ -6,6 +6,7 @@ type Ecc = 'L' | 'M' | 'Q' | 'H';
 
 interface Rendered {
   url: string;
+  blob?: Blob;
   width: number | null;
   ecc: string | null;
 }
@@ -20,6 +21,15 @@ export const SIZE_PRESETS = [
 export const MIN_WIDTH = 64;
 export const MAX_WIDTH = 4096;
 export const MAX_LOGO_BYTES = 1024 * 1024;
+/** True on phone-sized screens, where the option groups start folded so the code stays in view. */
+function isNarrowScreen(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(max-width: 720px)').matches
+  );
+}
+
 export const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/svg+xml'];
 
 @Component({
@@ -60,6 +70,28 @@ export class QrPage {
   protected readonly eccRaised = computed(() => {
     const r = this.result();
     return !!this.logo() && !!r?.ecc && r.ecc !== this.ecc();
+  });
+
+  // Option groups start open on wide screens and folded on phones.
+  protected readonly optionsOpenAtStart = !isNarrowScreen();
+
+  /** Size label shown on the folded "Format and size" group. */
+  protected readonly sizeSummary = computed(() => {
+    const p = this.presets.find((x) => x.id === this.preset());
+    return `${this.format().toUpperCase()} · ${p ? p.label : `${this.width()} px`}`;
+  });
+
+  /** The phone's share sheet, when the browser can share image files. */
+  protected readonly canShare = computed(() => {
+    const r = this.result();
+    if (!r?.blob || typeof navigator === 'undefined' || typeof navigator.canShare !== 'function') {
+      return false;
+    }
+    try {
+      return navigator.canShare({ files: [this.shareFile(r.blob)] });
+    } catch {
+      return false;
+    }
   });
 
   protected readonly fileName = computed(() => `qr-code.${this.format()}`);
@@ -150,6 +182,7 @@ export class QrPage {
       const width = Number(res.headers.get('X-Qr-Width'));
       this.setResult({
         url: URL.createObjectURL(blob),
+        blob,
         width: Number.isFinite(width) && width > 0 ? width : null,
         ecc: res.headers.get('X-Qr-Ecc'),
       });
@@ -170,6 +203,20 @@ export class QrPage {
   private revoke() {
     if (this.currentUrl) URL.revokeObjectURL(this.currentUrl);
     this.currentUrl = null;
+  }
+
+  protected async share() {
+    const blob = this.result()?.blob;
+    if (!blob || !this.canShare()) return;
+    try {
+      await navigator.share({ files: [this.shareFile(blob)] });
+    } catch {
+      // The visitor closed the share sheet, or sharing failed; Download still works.
+    }
+  }
+
+  private shareFile(blob: Blob): File {
+    return new File([blob], this.fileName(), { type: blob.type || 'image/png' });
   }
 
   protected onInput(signalRef: { set(v: string): void }, event: Event) {
