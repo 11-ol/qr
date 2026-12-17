@@ -6,9 +6,10 @@ using Azure.Communication.Email;
 using Azure.Identity;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-public record ContactInput(string? Name, string? Email, string? Message, string? Website, string? Token);
+public record ContactInput(string? Name, string? Email, string? Message, string? Website, string? Token, string[]? Interests = null);
 
-public record ContactMessage(string Name, string Email, string Message, DateTimeOffset SentAt);
+/// <summary>A checked message. Interests holds the labels of the boxes the writer ticked, in the form's order.</summary>
+public record ContactMessage(string Name, string Email, string Message, DateTimeOffset SentAt, IReadOnlyList<string>? Interests = null);
 
 /// <summary>Asks Cloudflare Turnstile whether the visitor passed the human check.</summary>
 public interface ITurnstileVerifier
@@ -25,6 +26,28 @@ public interface IContactSender
 public static class ContactRules
 {
     public const int MaxName = 100, MaxEmail = 200, MaxMessage = 2000;
+
+    /// <summary>
+    /// The "What are you looking for?" boxes on the contact form: the key the page sends, and the label the owner reads.
+    /// Only these keys are accepted, so nothing the visitor types ends up in this part of the email.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Key, string Label)> InterestChoices =
+    [
+        ("website", "A new website or a move off my current one"),
+        ("ai", "AI or platform work (secure AI workspace, automation, integrations)"),
+        ("app", "A custom app or upgrading existing .NET software"),
+        ("security", "Security and compliance readiness (like SOC 2)"),
+        ("unsure", "Not sure yet, let's talk"),
+    ];
+
+    /// <summary>Keeps the known choices, once each, in the form's order. Unknown keys are ignored. None ticked is fine.</summary>
+    public static IReadOnlyList<string> Interests(IEnumerable<string?>? keys)
+    {
+        var picked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var k in (keys ?? []).Take(InterestChoices.Count * 2))
+            if (k is not null) picked.Add(k.Trim());
+        return InterestChoices.Where(c => picked.Contains(c.Key)).Select(c => c.Label).ToList();
+    }
 
     private static readonly Regex Controls = new(@"[\p{Cc}\p{Cf}  ]+", RegexOptions.Compiled);
 
@@ -58,7 +81,7 @@ public static class ContactRules
 
         return errors.Count > 0
             ? (errors, null)
-            : (errors, new ContactMessage(name, email, message, DateTimeOffset.UtcNow));
+            : (errors, new ContactMessage(name, email, message, DateTimeOffset.UtcNow, Interests(i.Interests)));
     }
 
     /// <summary>A single plain address: no line breaks, spaces, display names or lists.</summary>
@@ -180,9 +203,10 @@ public class ContactSender(IConfiguration config, ILogger<ContactSender> log) : 
         var to = config["Contact:To"];
         if (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to)) return null;
 
+        var looking = m.Interests is { Count: > 0 } ? string.Join("; ", m.Interests) : "Nothing ticked";
         var content = new EmailContent($"11-ol contact: {m.Name}")
         {
-            PlainText = $"From: {m.Name} <{m.Email}>\nSent: {m.SentAt:u}\n\n{m.Message}",
+            PlainText = $"From: {m.Name} <{m.Email}>\nSent: {m.SentAt:u}\nLooking for: {looking}\n\n{m.Message}",
         };
         var mail = new EmailMessage(from, to, content);
         mail.ReplyTo.Add(new EmailAddress(m.Email)); // already checked as a single plain address

@@ -62,6 +62,29 @@ public class ContactTests
     }
 
     [Fact]
+    public async Task The_ticked_interests_reach_the_owner_as_labels_in_form_order()
+    {
+        using var s = Start();
+        var body = new { name = "Pat Lee", email = "pat@example.com", message = "Hello", website = "", token = "good-token",
+            interests = new[] { "security", "website", "WEBSITE", "made-up", "<b>x</b>" } };
+        var r = await s.Client.PostAsJsonAsync("/api/contact", body);
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var sent = Assert.Single(s.Sender.Sent);
+        Assert.Equal(new[] { "A new website or a move off my current one", "Security and compliance readiness (like SOC 2)" }, sent.Interests!);
+    }
+
+    [Fact]
+    public async Task A_message_with_no_interests_still_goes_through()
+    {
+        using var s = Start();
+        var r = await s.Client.PostAsJsonAsync("/api/contact", Good());
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Empty(Assert.Single(s.Sender.Sent).Interests!);
+    }
+
+    [Fact]
     public async Task A_failed_human_check_sends_nothing()
     {
         using var s = Start(humanPasses: false);

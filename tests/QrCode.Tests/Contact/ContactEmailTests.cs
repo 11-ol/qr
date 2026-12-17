@@ -20,6 +20,23 @@ public class ContactEmailTests
         Assert.Contains("Hello\nthere", mail.Content.PlainText);
     }
 
+    [Fact]
+    public void The_email_says_what_the_writer_is_looking_for()
+    {
+        var m = Message with { Interests = ["AI or platform work (secure AI workspace, automation, integrations)", "Not sure yet, let's talk"] };
+        var mail = ContactSender.Compose(m, Config(("Contact:From", "a@example.net"), ("Contact:To", "b@example.com")))!;
+
+        Assert.Contains("Looking for: AI or platform work (secure AI workspace, automation, integrations); Not sure yet, let's talk\n", mail.Content.PlainText);
+    }
+
+    [Fact]
+    public void The_email_says_when_nothing_was_ticked()
+    {
+        var mail = ContactSender.Compose(Message, Config(("Contact:From", "a@example.net"), ("Contact:To", "b@example.com")))!;
+
+        Assert.Contains("Looking for: Nothing ticked\n", mail.Content.PlainText);
+    }
+
     [Theory]
     [InlineData("Contact:From")]
     [InlineData("Contact:To")]
