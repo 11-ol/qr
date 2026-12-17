@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="45 45 590 590">
+  <title>11-ol</title>
+  <g fill="none" stroke="#f2c230" stroke-linecap="round">
+    <circle cx="340" cy="340" r="270" stroke-width="34"/>
+    <g transform="rotate(-30 340 340)">
+      <path d="M340 70C130 100 130 310 340 340C550 370 550 580 340 610" stroke-width="30"/>
+      <g transform="rotate(40 340 340)" stroke-width="24">
+        <ellipse cx="305" cy="192" rx="125" ry="70" transform="rotate(-30 305 192)"/>
+        <ellipse cx="375" cy="488" rx="125" ry="70" transform="rotate(-35 375 488)"/>
+        <circle cx="338" cy="173" r="30" fill="#f2c230" stroke="none"/>
+        <circle cx="342" cy="507" r="30" fill="#f2c230" stroke="none"/>
+      </g>
+    </g>
+  </g>
+</svg>
