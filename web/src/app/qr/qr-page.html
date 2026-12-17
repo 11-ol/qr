@@ -5,6 +5,41 @@
   </header>
 
   <div class="layout">
+    <section class="result" aria-label="Your QR code">
+      <div class="preview" aria-live="polite">
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+        @if (result(); as r) {
+          <img [src]="r.url" alt="Generated QR code" />
+          <p class="meta">
+            @if (r.width) {
+              <span>{{ r.width }} × {{ r.width }} px</span>
+            }
+            @if (r.ecc) {
+              <span>Error correction {{ r.ecc }}</span>
+            }
+          </p>
+          @if (eccRaised()) {
+            <p class="hint">
+              Error correction was raised to {{ r.ecc }} so the code still scans with a logo on it.
+            </p>
+          }
+        } @else if (!error()) {
+          <p class="empty">Enter some text to see your QR code.</p>
+        }
+      </div>
+
+      @if (result(); as r) {
+        <div class="actions">
+          <a class="download" [href]="r.url" [attr.download]="fileName()">Download {{ format().toUpperCase() }}</a>
+          @if (canShare()) {
+            <button type="button" class="share" (click)="share()">Share</button>
+          }
+        </div>
+      }
+    </section>
+
     <section class="controls" aria-label="QR code options">
       <label>
         <span>Text or URL</span>
@@ -17,114 +52,112 @@
         ></textarea>
       </label>
 
-      <div class="row">
-        <label>
-          <span>Format</span>
-          <select [value]="format()" (change)="onInput(format, $event)">
-            <option value="png">PNG</option>
-            <option value="svg">SVG</option>
-          </select>
-        </label>
+      <details class="group" [open]="optionsOpenAtStart">
+        <summary>
+          Format and size <span class="summary-value">{{ sizeSummary() }}</span>
+        </summary>
+        <div class="group-body">
+          <div class="row">
+            <label>
+              <span>Format</span>
+              <select [value]="format()" (change)="onInput(format, $event)">
+                <option value="png">PNG</option>
+                <option value="svg">SVG</option>
+              </select>
+            </label>
 
-        <label>
-          <span>Error correction</span>
-          <select [value]="ecc()" (change)="onInput(ecc, $event)">
-            <option value="L">Low (7%)</option>
-            <option value="M">Medium (15%)</option>
-            <option value="Q">Quartile (25%)</option>
-            <option value="H">High (30%)</option>
-          </select>
-        </label>
-      </div>
+            <label>
+              <span>Error correction</span>
+              <select [value]="ecc()" (change)="onInput(ecc, $event)">
+                <option value="L">Low (7%)</option>
+                <option value="M">Medium (15%)</option>
+                <option value="Q">Quartile (25%)</option>
+                <option value="H">High (30%)</option>
+              </select>
+            </label>
+          </div>
 
-      <div class="row">
-        <label>
-          <span>Size</span>
-          <select [value]="preset()" (change)="setPreset($event)">
-            @for (p of presets; track p.id) {
-              <option [value]="p.id" [selected]="p.id === preset()">{{ p.label }} ({{ p.width }} px)</option>
+          <div class="row">
+            <label>
+              <span>Size</span>
+              <select [value]="preset()" (change)="setPreset($event)">
+                @for (p of presets; track p.id) {
+                  <option [value]="p.id" [selected]="p.id === preset()">{{ p.label }} ({{ p.width }} px)</option>
+                }
+                <option value="custom" [selected]="preset() === 'custom'">Custom width</option>
+              </select>
+            </label>
+
+            @if (preset() === 'custom') {
+              <label>
+                <span>Width in pixels</span>
+                <input
+                  type="number"
+                  [min]="minWidth"
+                  [max]="maxWidth"
+                  [value]="customWidth()"
+                  (input)="setCustomWidth($event)"
+                />
+              </label>
             }
-            <option value="custom" [selected]="preset() === 'custom'">Custom width</option>
-          </select>
-        </label>
+          </div>
+        </div>
+      </details>
 
-        @if (preset() === 'custom') {
-          <label>
-            <span>Width in pixels</span>
-            <input
-              type="number"
-              [min]="minWidth"
-              [max]="maxWidth"
-              [value]="customWidth()"
-              (input)="setCustomWidth($event)"
-            />
-          </label>
-        }
-      </div>
+      <details class="group" [open]="optionsOpenAtStart">
+        <summary>
+          Colors
+          <span class="summary-value">
+            <span class="swatch" [style.background]="dark()"></span>
+            <span class="swatch" [style.background]="light()"></span>
+          </span>
+        </summary>
+        <div class="group-body">
+          <div class="row">
+            <label>
+              <span>Foreground</span>
+              <input type="color" [value]="dark()" (input)="onInput(dark, $event)" />
+            </label>
+            <label>
+              <span>Background</span>
+              <input type="color" [value]="light()" (input)="onInput(light, $event)" />
+            </label>
+          </div>
+        </div>
+      </details>
 
-      <div class="row">
-        <label>
-          <span>Foreground</span>
-          <input type="color" [value]="dark()" (input)="onInput(dark, $event)" />
-        </label>
-        <label>
-          <span>Background</span>
-          <input type="color" [value]="light()" (input)="onInput(light, $event)" />
-        </label>
-      </div>
-
-      <fieldset class="logo">
-        <legend>Logo in the middle (optional)</legend>
-        <input
-          #logoInput
-          type="file"
-          accept="image/png,image/jpeg,image/svg+xml,.png,.jpg,.jpeg,.svg"
-          aria-label="Choose a logo image"
-          (change)="onLogoChosen($event)"
-        />
-        @if (logoError()) {
-          <p class="error" role="alert">{{ logoError() }}</p>
-        }
-        @if (logo(); as file) {
-          <p class="hint">Using {{ file.name }}. PNG, JPG or SVG, up to 1 MB. SVG logos need SVG output.</p>
-          <label>
-            <span>Logo size: {{ logoSize() }}% of the code</span>
-            <input type="range" min="10" max="22" [value]="logoSize()" (input)="setLogoSize($event)" />
-          </label>
-          <label class="check">
-            <input type="checkbox" [checked]="logoBackground()" (change)="setLogoBackground($event)" />
-            <span>Plain backing behind the logo</span>
-          </label>
-          <button type="button" class="link" (click)="removeLogo(logoInput)">Remove logo</button>
-        } @else {
-          <p class="hint">Add your logo to the centre of the code. Keep it simple so phones still scan it.</p>
-        }
-      </fieldset>
-    </section>
-
-    <section class="preview" aria-live="polite">
-      @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
-      }
-      @if (result(); as r) {
-        <img [src]="r.url" alt="Generated QR code" />
-        <p class="meta">
-          @if (r.width) {
-            <span>{{ r.width }} × {{ r.width }} px</span>
+      <details class="group" [open]="optionsOpenAtStart || !!logo()">
+        <summary>
+          Logo <span class="summary-value">{{ logo() ? 'On' : 'Optional' }}</span>
+        </summary>
+        <fieldset class="logo">
+          <legend>Logo in the middle (optional)</legend>
+          <input
+            #logoInput
+            type="file"
+            accept="image/png,image/jpeg,image/svg+xml,.png,.jpg,.jpeg,.svg"
+            aria-label="Choose a logo image"
+            (change)="onLogoChosen($event)"
+          />
+          @if (logoError()) {
+            <p class="error" role="alert">{{ logoError() }}</p>
           }
-          @if (r.ecc) {
-            <span>Error correction {{ r.ecc }}</span>
+          @if (logo(); as file) {
+            <p class="hint">Using {{ file.name }}. PNG, JPG or SVG, up to 1 MB. SVG logos need SVG output.</p>
+            <label>
+              <span>Logo size: {{ logoSize() }}% of the code</span>
+              <input type="range" min="10" max="22" [value]="logoSize()" (input)="setLogoSize($event)" />
+            </label>
+            <label class="check">
+              <input type="checkbox" [checked]="logoBackground()" (change)="setLogoBackground($event)" />
+              <span>Plain backing behind the logo</span>
+            </label>
+            <button type="button" class="link" (click)="removeLogo(logoInput)">Remove logo</button>
+          } @else {
+            <p class="hint">Add your logo to the centre of the code. Keep it simple so phones still scan it.</p>
           }
-        </p>
-        @if (eccRaised()) {
-          <p class="hint">
-            Error correction was raised to {{ r.ecc }} so the code still scans with a logo on it.
-          </p>
-        }
-        <a class="download" [href]="r.url" [attr.download]="fileName()">Download {{ format().toUpperCase() }}</a>
-      } @else if (!error()) {
-        <p class="empty">Enter some text to see your QR code.</p>
-      }
+        </fieldset>
+      </details>
     </section>
   </div>
 </main>

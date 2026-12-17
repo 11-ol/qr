@@ -294,4 +294,42 @@ describe('QrPage (QR generator)', () => {
     await settle(f);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:qr-1');
   });
+  // ---- phone layout and sharing ---------------------------------------------------
+
+  it('puts the code before the options, so phones show the result first', async () => {
+    const f = await setup();
+    const preview = root(f).querySelector('.preview')!;
+    const textarea = root(f).querySelector('textarea')!;
+    expect(preview.compareDocumentPosition(textarea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('opens the option groups on wide screens and folds them on phones', async () => {
+    let f = await setup();
+    expect(Array.from(root(f).querySelectorAll('details')).every((d) => d.open)).toBe(true);
+
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    f = await setup();
+    expect(Array.from(root(f).querySelectorAll('details')).some((d) => d.open)).toBe(false);
+  });
+
+  it('shows Share only where the browser can share files, and shares the code', async () => {
+    let f = await setup();
+    expect(root(f).querySelector('button.share')).toBeNull();
+
+    const shareMock = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+    Object.defineProperty(navigator, 'share', { value: shareMock, configurable: true });
+    try {
+      f = await setup();
+      const button = root(f).querySelector('button.share') as HTMLButtonElement;
+      expect(button).not.toBeNull();
+      button.click();
+      await settle(f, 0);
+      const files = (shareMock.mock.calls[0] as unknown as [{ files: File[] }])[0].files;
+      expect(files[0].name).toBe('qr-code.png');
+    } finally {
+      delete (navigator as unknown as Record<string, unknown>)['canShare'];
+      delete (navigator as unknown as Record<string, unknown>)['share'];
+    }
+  });
 });
